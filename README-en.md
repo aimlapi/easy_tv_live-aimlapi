@@ -40,7 +40,7 @@ Available on non-TV devices through a floating-window entry. It is off by defaul
 - Live TV: plays a named channel from local live sources; if there is no local live source or the channel is missing, it finds public live sources online, adds the ones that pass checks to subscriptions, switches to the live home, and plays the channel.
 - Subscriptions: finds video subscription candidates online for you to confirm and add; can also add live sources, switch subscriptions, and refresh them.
 - App actions: playback control, opening app pages, and changing app settings and remote configuration.
-- Bring your own model: you provide the model API key. Built-in providers are OpenRouter, NVIDIA, DeepSeek, Zhipu GLM (China/International), MiniMax (China/International), Kimi (China/International), Qwen (China/International), and a custom endpoint. Each provider's settings are saved separately; models can be picked from a dropdown or entered manually.
+- Bring your own model: you provide the model API key. Built-in providers are OpenRouter, AI/ML API, NVIDIA, DeepSeek, Zhipu GLM (China/International), MiniMax (China/International), Kimi (China/International), Qwen (China/International), and a custom endpoint. Each provider's settings are saved separately; models can be picked from a dropdown or entered manually.
 - Speech recognition: local Whisper (base/small, offline after downloading the model) or Alibaba Bailian realtime streaming recognition (your own API key, model selectable from a dropdown).
 - Speech output: system voice or Edge TTS neural voices.
 

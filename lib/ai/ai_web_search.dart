@@ -11,7 +11,7 @@ class AiWebResult {
   final String url;
   final String snippet;
 
-  /// langsearch / tavily / github
+  /// langsearch / tavily / aimlapi / github
   final String origin;
 
   /// 检索结果配图（Tavily include_images），无则空。
@@ -77,23 +77,40 @@ class AiWebSearch {
   /// 用户选的优先引擎：langsearch（默认）/ tavily。优先的那家
   /// 没配 Key 时自动排到配了 Key 的另一家后面，不硬等。
   final String priority;
+
+  /// AI/ML API Toolbox 检索（tools.aimlapi.com）：默认关，用户在设置
+  /// 里打开且「AI/ML API」供应商填了 Key 才进队列，排在另两家之后。
+  final String aimlapiKey;
+  final bool aimlapiEnabled;
   final Dio _dio;
 
-  /// 两家联网检索至少配了一家的 Key。
-  bool get hasSearchKey => tavilyKey.trim().isNotEmpty || langsearchKey.trim().isNotEmpty;
+  /// Toolbox 固定地址；Key 只发这里，拒绝重定向，不跟去别的主机。
+  static const aimlapiToolsUrl = 'https://tools.aimlapi.com/v1/tools/run';
 
-  AiWebSearch({this.tavilyKey = '', this.langsearchKey = '', this.priority = 'langsearch', Dio? dio})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 10),
-              receiveTimeout: const Duration(seconds: 20),
-              headers: const {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-              },
-            ),
-          );
+  bool get _aimlapiReady => aimlapiEnabled && aimlapiKey.trim().isNotEmpty;
+
+  /// 联网检索至少配了一家的 Key（AI/ML API 需另外打开开关）。
+  bool get hasSearchKey => tavilyKey.trim().isNotEmpty || langsearchKey.trim().isNotEmpty || _aimlapiReady;
+
+  AiWebSearch({
+    this.tavilyKey = '',
+    this.langsearchKey = '',
+    this.priority = 'langsearch',
+    this.aimlapiKey = '',
+    this.aimlapiEnabled = false,
+    Dio? dio,
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 10),
+               receiveTimeout: const Duration(seconds: 20),
+               headers: const {
+                 'User-Agent':
+                     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+               },
+             ),
+           );
 
   /// GitHub 项目检索：关键词必须短而准。GitHub 仓库搜索把空格
   /// 分隔的词全部按 AND 处理，旧版「协议名 + manifest + 影视插件 +
@@ -160,9 +177,11 @@ class AiWebSearch {
     // 顺序即用户选的优先顺序；没配 Key 的一家不进队列，
     // 所以只配了一家时它自然就是优先（也是唯一）引擎。
     final ordered = priority == 'tavily' ? [tavily, langsearch] : [langsearch, tavily];
+    final aimlapi = (id: 'aimlapi', name: 'AI/ML API', run: (String q) => _aimlapi(q, freshness: freshness));
     final engines = <({String id, String name, Future<List<AiWebResult>> Function(String) run})>[
       for (final e in ordered)
         if ((e.id == 'langsearch' ? langsearchKey : tavilyKey).trim().isNotEmpty) e,
+      if (_aimlapiReady) aimlapi,
     ];
     final unavailable = <String>[];
     for (var i = 0; i < engines.length; i++) {
@@ -249,6 +268,54 @@ class AiWebSearch {
                   if (h.toString().isNotEmpty) h.toString(),
             ].join(' '),
             origin: 'langsearch',
+          ),
+    ];
+  }
+
+  /// AI/ML API Toolbox 联网检索（tools.aimlapi.com/v1/tools/run，
+  /// Bearer Key，工具 context-dev/web-search）：结果在
+  /// output.results，每条 url/title/description。按结果计费，
+  /// max_cost_usd 封顶单次花费。不传 country（该工具要 ISO 两位
+  /// 国家码，与 Tavily 的国名参数不同）；freshness 换成它的取值。
+  /// followRedirects 关闭：Key 不跟随重定向发往别的主机。
+  Future<List<AiWebResult>> _aimlapi(String query, {String freshness = ''}) async {
+    final window = switch (freshness) {
+      'oneDay' => 'last_24_hours',
+      'oneWeek' => 'last_week',
+      'oneMonth' => 'last_month',
+      'oneYear' => 'last_year',
+      _ => '',
+    };
+    final resp = await _dio.post<dynamic>(
+      aimlapiToolsUrl,
+      data: {
+        'tool': 'context-dev/web-search',
+        'input': {'query': query, 'numResults': 10, if (window.isNotEmpty) 'freshness': window},
+        'max_cost_usd': 0.02,
+      },
+      options: Options(
+        contentType: Headers.jsonContentType,
+        followRedirects: false,
+        headers: {'Authorization': 'Bearer ${aimlapiKey.trim()}'},
+      ),
+    );
+    final data = resp.data is String ? jsonDecode(resp.data as String) : resp.data;
+    if (data is! Map) return const [];
+    if (data['is_error'] == true || data['error'] != null) {
+      final err = data['error'];
+      throw StateError('AI/ML API 检索失败 ${err is Map ? err['message'] ?? '' : err ?? data['status'] ?? ''}');
+    }
+    final output = data['output'];
+    final value = output is Map ? output['results'] : null;
+    if (value is! List) return const [];
+    return [
+      for (final e in value.whereType<Map>())
+        if ((e['url']?.toString() ?? '').isNotEmpty)
+          AiWebResult(
+            title: e['title']?.toString() ?? '',
+            url: e['url'].toString(),
+            snippet: e['description']?.toString() ?? '',
+            origin: 'aimlapi',
           ),
     ];
   }

@@ -5,7 +5,7 @@ import 'package:sp_util/sp_util.dart';
 import 'ai_tinyasr_asr.dart';
 import 'ai_whisper_asr.dart';
 
-/// AI 服务商模板：主流服务商内置（OpenRouter / NVIDIA / DeepSeek /
+/// AI 服务商模板：主流服务商内置（OpenRouter / AI/ML API / NVIDIA / DeepSeek /
 /// 智谱 GLM / MiniMax / Kimi / 通义千问），
 /// 外加一个自定义供应商（任意 OpenAI 兼容接口）。全部走 OpenAI
 /// 兼容 chat/completions，差异只有接口地址与模型名。
@@ -51,6 +51,15 @@ class AiConfig {
   /// 默认 LangSearch。选中的那家没配 Key 时自动用配了 Key 的
   /// 另一家（设置页也只允许选已填 Key 的一家）。全局共享。
   final String searchPriority;
+
+  /// AI/ML API Toolbox 联网检索开关，默认关。打开后作为第三家
+  /// 搜索引擎排在 LangSearch / Tavily 之后（只配了它时就是唯一一家）。
+  /// 不另存 Key：直接用「AI/ML API」供应商槽里的 Key（[aimlapiKey]）。
+  final bool aimlapiSearchEnabled;
+
+  /// 「AI/ML API」供应商槽里的 Key，只读引用，供 Toolbox 联网检索用；
+  /// 只发往 tools.aimlapi.com，不随当前供应商变化。
+  final String aimlapiKey;
 
   /// 语音识别：阿里百炼实时流式（模型下拉自选）。全局共享，
   /// 与对话模型供应商互不影响。业务空间 ID 可空（空走通用域名）。
@@ -111,6 +120,8 @@ class AiConfig {
     this.tavilyKey = '',
     this.langsearchKey = '',
     this.searchPriority = 'langsearch',
+    this.aimlapiSearchEnabled = false,
+    this.aimlapiKey = '',
     this.bailianApiKey = '',
     this.bailianWorkspaceId = '',
     this.bailianModel = defaultSpeechModel,
@@ -137,6 +148,24 @@ class AiConfig {
         'qwen/qwen3-coder-480b-a35b-07-25:free',
         'openai/gpt-oss-120b:free',
         'google/gemma-3-27b-it:free',
+      ],
+    ),
+    // AI/ML API（aimlapi.com）OpenAI 兼容聚合网关，一个 Key 用多家
+    // 模型；预置支持工具调用与流式的对话模型，填 Key 后拉取列表
+    // 覆盖下拉。
+    AiProviderTemplate(
+      id: 'aimlapi',
+      name: 'AI/ML API',
+      baseUrl: 'https://api.aimlapi.com/v1',
+      defaultModel: 'alibaba/qwen3.8-flash',
+      models: [
+        'alibaba/qwen3.8-flash',
+        'deepseek/deepseek-v4-flash',
+        'google/gemini-3.8-flash',
+        'z-ai/glm-5.3-flash',
+        'moonshot/kimi-k3',
+        'openai/gpt-5.4-mini',
+        'anthropic/claude-haiku-4.5',
       ],
     ),
     // NVIDIA NIM（build.nvidia.com）OpenAI 兼容面在
@@ -277,6 +306,8 @@ class AiConfig {
     String? tavilyKey,
     String? langsearchKey,
     String? searchPriority,
+    bool? aimlapiSearchEnabled,
+    String? aimlapiKey,
     String? bailianApiKey,
     String? bailianWorkspaceId,
     String? bailianModel,
@@ -295,6 +326,8 @@ class AiConfig {
     tavilyKey: tavilyKey ?? this.tavilyKey,
     langsearchKey: langsearchKey ?? this.langsearchKey,
     searchPriority: normalizeSearchPriority(searchPriority ?? this.searchPriority),
+    aimlapiSearchEnabled: aimlapiSearchEnabled ?? this.aimlapiSearchEnabled,
+    aimlapiKey: aimlapiKey ?? this.aimlapiKey,
     bailianApiKey: bailianApiKey ?? this.bailianApiKey,
     bailianWorkspaceId: bailianWorkspaceId ?? this.bailianWorkspaceId,
     bailianModel: normalizeSpeechModel(bailianModel ?? this.bailianModel),
@@ -313,6 +346,7 @@ class AiConfig {
   static const _tavilyKeyKey = 'ai_tavily_key';
   static const _langsearchKeyKey = 'ai_langsearch_key';
   static const _searchPriorityKey = 'ai_search_priority';
+  static const _aimlapiSearchKey = 'ai_aimlapi_search_enabled';
   static const _bailianApiKeyKey = 'ai_speech_bailian_api_key';
   static const _bailianWorkspaceIdKey = 'ai_speech_bailian_workspace_id';
   static const _bailianModelKey = 'ai_speech_bailian_model';
@@ -355,6 +389,8 @@ class AiConfig {
       tavilyKey: SpUtil.getString(_tavilyKeyKey, defValue: '') ?? '',
       langsearchKey: SpUtil.getString(_langsearchKeyKey, defValue: '') ?? '',
       searchPriority: normalizeSearchPriority(SpUtil.getString(_searchPriorityKey, defValue: 'langsearch')),
+      aimlapiSearchEnabled: SpUtil.getBool(_aimlapiSearchKey, defValue: false) ?? false,
+      aimlapiKey: SpUtil.getString(_slotKey('aimlapi', 'api_key'), defValue: '') ?? '',
       bailianApiKey: SpUtil.getString(_bailianApiKeyKey, defValue: '') ?? '',
       bailianWorkspaceId: SpUtil.getString(_bailianWorkspaceIdKey, defValue: '') ?? '',
       bailianModel: normalizeSpeechModel(SpUtil.getString(_bailianModelKey, defValue: defaultSpeechModel)),
@@ -456,6 +492,7 @@ class AiConfig {
     required String tavilyKey,
     required String langsearchKey,
     String searchPriority = 'langsearch',
+    bool aimlapiSearchEnabled = false,
     AiConfig? speechConfig,
     required bool webSearchEnabled,
     bool floatingEnabled = false,
@@ -469,6 +506,7 @@ class AiConfig {
     await SpUtil.putString(_tavilyKeyKey, tavilyKey.trim());
     await SpUtil.putString(_langsearchKeyKey, langsearchKey.trim());
     await SpUtil.putString(_searchPriorityKey, normalizeSearchPriority(searchPriority));
+    await SpUtil.putBool(_aimlapiSearchKey, aimlapiSearchEnabled);
     if (speechConfig != null) await speechConfig._saveSpeech();
     await SpUtil.putBool(_webSearchKey, webSearchEnabled);
     await SpUtil.putBool(_floatingKey, floatingEnabled);

@@ -35,6 +35,7 @@ class _AiSettingPageState extends State<AiSettingPage> {
   /// 搜索引擎优先：langsearch / tavily，用户自选，默认 LangSearch。
   /// 只有填了 Key 的一家才能被选为优先（见 [_effectiveSearchPriority]）。
   late String _searchPriority;
+  late bool _aimlapiSearchEnabled;
 
   /// 每家供应商一份独立草稿（接口地址/Key/模型），切换只换草稿，
   /// 绝不把上一家的 Key 带到下一家；保存时各进各的槽。
@@ -88,6 +89,9 @@ class _AiSettingPageState extends State<AiSettingPage> {
   bool get _hasTavilyKey => _tavilyKeyController.text.trim().isNotEmpty;
   bool get _hasLangsearchKey => _langsearchKeyController.text.trim().isNotEmpty;
 
+  /// 「AI/ML API」供应商是否填了 Key（正在编辑它就看表单，否则看草稿）。
+  bool get _hasAimlapiKey => (_providerId == 'aimlapi' ? _apiKeyController.text : (_drafts['aimlapi']?.apiKey ?? '')).trim().isNotEmpty;
+
   /// 实际生效的优先引擎：选中的那家填了 Key 就用它；没填则自动
   /// 落到填了 Key 的另一家（只填一家时它自然优先）；两家都没填
   /// 时保留用户上次的选择，等填了 Key 再生效。
@@ -117,6 +121,7 @@ class _AiSettingPageState extends State<AiSettingPage> {
     _tavilyKeyController = TextEditingController(text: config.tavilyKey);
     _langsearchKeyController = TextEditingController(text: config.langsearchKey);
     _searchPriority = config.searchPriority;
+    _aimlapiSearchEnabled = config.aimlapiSearchEnabled;
     _bailianApiKeyController = TextEditingController(text: config.bailianApiKey);
     _bailianWorkspaceController = TextEditingController(text: config.bailianWorkspaceId);
     _bailianModel = config.bailianModel;
@@ -307,6 +312,7 @@ class _AiSettingPageState extends State<AiSettingPage> {
         tavilyKey: _tavilyKeyController.text.trim(),
         langsearchKey: _langsearchKeyController.text.trim(),
         searchPriority: _effectiveSearchPriority,
+        aimlapiSearchEnabled: _aimlapiSearchEnabled && _hasAimlapiKey,
         speechConfig: config,
         webSearchEnabled: _webSearchEnabled,
         floatingEnabled: AiConfig.loadSync().floatingEnabled,
@@ -420,6 +426,30 @@ class _AiSettingPageState extends State<AiSettingPage> {
                                 obscure: _obscureLangsearchKey,
                                 onToggleObscure: () => setState(() => _obscureLangsearchKey = !_obscureLangsearchKey),
                                 onChanged: (_) => setState(() {}),
+                              ),
+                              // AI/ML API Toolbox 检索：默认关，用「AI/ML API」供应商的 Key，
+                              // 没填那家 Key 时开关灰显不可点。
+                              InkWell(
+                                onTap: _hasAimlapiKey ? () => setState(() => _aimlapiSearchEnabled = !_aimlapiSearchEnabled) : null,
+                                child: SettingPaneRow(
+                                  icon: Icons.manage_search,
+                                  title: _t('AI/ML API 检索（可选）', 'AI/ML API Search (optional)'),
+                                  subtitle: _hasAimlapiKey
+                                      ? _t(
+                                          '用「AI/ML API」供应商的 Key，排在 LangSearch / Tavily 之后作备用，按次计费',
+                                          'Uses the AI/ML API provider key as a fallback after LangSearch / Tavily, billed per search',
+                                        )
+                                      : _t('先在上方「AI/ML API」供应商填 Key 才能打开', 'Enter a key for the AI/ML API provider above to enable'),
+                                  trailing: Switch(
+                                    value: _aimlapiSearchEnabled && _hasAimlapiKey,
+                                    onChanged: _hasAimlapiKey ? (value) => setState(() => _aimlapiSearchEnabled = value) : null,
+                                    activeTrackColor: AppTheme.bright,
+                                    activeThumbColor: Colors.white,
+                                    inactiveTrackColor: Colors.white24,
+                                    inactiveThumbColor: Colors.white70,
+                                    trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+                                  ),
+                                ),
                               ),
                               const SizedBox(height: 10),
                             ],

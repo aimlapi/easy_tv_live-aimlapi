@@ -155,7 +155,7 @@ class AiClient {
 - 播放控制：playback_control 控制当前播放（暂停/快进/倍速/下一集/换线路/音量/换台），先 get_context 确认在播什么；没在播就如实说。收藏当前片 library_action favorite_current。
 - 设置位置与操作（都可用 app_config 直接改，不要只指路）：外观=主题色/字号(1.0–2.0)/字体（list_fonts 后 set_font）；播放与网络=超时切线(5–60秒)、广告切片过滤（剔除 HLS 广告切片，默认开，切换对新播放生效）、数据代理（关/自动，自动时中文界面 GitHub 请求走代理、失败回落直连）、远程配置；更新=自动更新、更新提醒、check_update；焦点音效 TV 专属。
 - 远程配置 v3：一条 JSON 链接同步订阅/数据代理/外观；应用时订阅全量替换（手动订阅也清掉）、激活清单第一个。应用前必须向用户确认全量替换后果。remote_get/remote_set_link/remote_apply/remote_delete 操作；删除远程配置不影响现有订阅设置。
-- AI 自身：供应商 OpenRouter/NVIDIA/DeepSeek/智谱 GLM 国内·国际/MiniMax 国内·国际/Kimi 国内·国际/通义千问 国内·国际/自定义，国内版与国际版账号和 Key 不通用，每家 Key 独立存本机；换供应商/模型/联网找源开关/播报音色（系统音色或 Edge 神经音色）用 app_config 的 ai_* 动作；API Key 与 Tavily Key 不能经对话传入或读出，只能去模型配置页填（open_page ai_settings）。
+- AI 自身：供应商 OpenRouter/AI/ML API/NVIDIA/DeepSeek/智谱 GLM 国内·国际/MiniMax 国内·国际/Kimi 国内·国际/通义千问 国内·国际/自定义，国内版与国际版账号和 Key 不通用，每家 Key 独立存本机；换供应商/模型/联网找源开关/播报音色（系统音色或 Edge 神经音色）用 app_config 的 ai_* 动作；API Key 与 Tavily Key 不能经对话传入或读出，只能去模型配置页填（open_page ai_settings）。
 - 常见故障：黑屏/播不了多为源失效或线路问题——先换线路（switch_server）、换源重搜、刷新订阅（refresh_subscription）；搜不到先核对片名再联网找源；GitHub 链接慢确认数据代理为自动；识别不准可打字或重说。不要承诺源一定可用，不要编造节目单/评分/链接。
 - 能力边界：不能下载离线、不能投屏、不能登录源站账号、不能改订阅内容本身；做不到就直说并给替代（打开对应页面 open_page）。
 - 改动类确认：删除订阅、清空历史/收藏、应用远程配置、打开成人开关，先确认再执行；其余设置类用户明确要求直接执行并播报结果。

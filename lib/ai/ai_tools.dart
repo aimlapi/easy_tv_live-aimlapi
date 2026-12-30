@@ -1860,7 +1860,13 @@ class AiTools {
         detail: '多版本待确认，联网检索关闭',
       );
     }
-    final web = AiWebSearch(tavilyKey: config.tavilyKey, langsearchKey: config.langsearchKey, priority: config.searchPriority);
+    final web = AiWebSearch(
+      tavilyKey: config.tavilyKey,
+      langsearchKey: config.langsearchKey,
+      priority: config.searchPriority,
+      aimlapiKey: config.aimlapiKey,
+      aimlapiEnabled: config.aimlapiSearchEnabled,
+    );
     if (!web.hasSearchKey) {
       state.awaitingVersion = true;
       state.versionOptions = [];
@@ -3017,7 +3023,13 @@ class AiTools {
     if (!config.webSearchEnabled) {
       return {'ok': false, 'error': '联网检索已在 AI 设置里关闭。先问用户偏好或具体片名，不要直接在源里搜类型词'};
     }
-    final web = AiWebSearch(tavilyKey: config.tavilyKey, langsearchKey: config.langsearchKey, priority: config.searchPriority);
+    final web = AiWebSearch(
+      tavilyKey: config.tavilyKey,
+      langsearchKey: config.langsearchKey,
+      priority: config.searchPriority,
+      aimlapiKey: config.aimlapiKey,
+      aimlapiEnabled: config.aimlapiSearchEnabled,
+    );
     if (!web.hasSearchKey) {
       return {
         'ok': false,
@@ -3609,7 +3621,13 @@ class AiTools {
   /// 不够全网补充，再换一组 GitHub 叫法继续找；
   /// 不足 5 个有几个算几个。已添加的链接与同项目重复源排除。
   Future<List<_LiveSourceCandidate>> _discoverLiveSources(String query, List<String> variants, void Function(String) onStatus) async {
-    final web = AiWebSearch(tavilyKey: config.tavilyKey, langsearchKey: config.langsearchKey, priority: config.searchPriority);
+    final web = AiWebSearch(
+      tavilyKey: config.tavilyKey,
+      langsearchKey: config.langsearchKey,
+      priority: config.searchPriority,
+      aimlapiKey: config.aimlapiKey,
+      aimlapiEnabled: config.aimlapiSearchEnabled,
+    );
     final existing = {
       for (final s in M3uUtil.liveSubscriptionsSync()) AiWebSearch.canonicalSubscriptionUrl(s.link ?? ''),
       for (final s in PluginStore.loadSubscriptions()) AiWebSearch.canonicalSubscriptionUrl(s.url),
@@ -4050,7 +4068,13 @@ class AiTools {
     void Function(String) onStatus, {
     bool subscriptionOnly = false,
   }) async {
-    final web = AiWebSearch(tavilyKey: config.tavilyKey, langsearchKey: config.langsearchKey, priority: config.searchPriority);
+    final web = AiWebSearch(
+      tavilyKey: config.tavilyKey,
+      langsearchKey: config.langsearchKey,
+      priority: config.searchPriority,
+      aimlapiKey: config.aimlapiKey,
+      aimlapiEnabled: config.aimlapiSearchEnabled,
+    );
     final candidateUrls = <String>[];
     final seenUrls = <String>{};
     final repoByUrl = <String, String>{};
